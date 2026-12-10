@@ -214,14 +214,59 @@ function todayISO(){var d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()
 
 // --- табы ---
 var tabs=document.querySelectorAll('.tab');
-for(var i=0;i<tabs.length;i++){
- (function(btn){btn.addEventListener('click',function(){showTab(btn.dataset.tab);});})(tabs[i]);
-}
+var tabsArr=[];
+for(var i=0;i<tabs.length;i++)tabsArr.push(tabs[i]);
 function showTab(name){
  for(var i=0;i<tabs.length;i++)tabs[i].classList.toggle('active',tabs[i].dataset.tab===name);
  var secs=document.querySelectorAll('.page');
  for(var j=0;j<secs.length;j++)secs[j].classList.toggle('hidden',secs[j].id!=='page-'+name);
 }
+for(var i=0;i<tabs.length;i++){
+ (function(btn){btn.addEventListener('click',function(){showTab(btn.dataset.tab);});})(tabs[i]);
+}
+
+// --- свайпы между вкладками ---
+(function(){
+ var sx=0,sy=0,tracking=false;
+ var THRESHOLD=60;        // минимальная длина свайпа по горизонтали
+ var VERTICAL_LIMIT=40;   // вертикальный сдвиг больше этого — не свайп
+ function currentIdx(){
+  for(var i=0;i<tabsArr.length;i++)if(tabsArr[i].classList.contains('active'))return i;
+  return -1;
+ }
+ document.addEventListener('touchstart',function(e){
+  if(e.touches.length!==1)return;
+  var t=e.target;
+  // не мешаем горизонтальной прокрутке таблиц и панели вкладок
+  if(t.closest&&t.closest('.scroll'))return;
+  if(t.closest&&t.closest('.tabs'))return;
+  sx=e.touches[0].clientX;
+  sy=e.touches[0].clientY;
+  tracking=true;
+ },{passive:true});
+ document.addEventListener('touchmove',function(e){
+  if(!tracking)return;
+  var dx=Math.abs(e.touches[0].clientX-sx);
+  var dy=Math.abs(e.touches[0].clientY-sy);
+  if(dy>VERTICAL_LIMIT&&dy>dx)tracking=false; // это вертикальная прокрутка
+ },{passive:true});
+ document.addEventListener('touchend',function(e){
+  if(!tracking)return;
+  tracking=false;
+  var dx=e.changedTouches[0].clientX-sx;
+  var dy=e.changedTouches[0].clientY-sy;
+  if(Math.abs(dx)<THRESHOLD||Math.abs(dx)<Math.abs(dy)*2)return;
+  var idx=currentIdx();
+  if(idx===-1)return;
+  var next=idx;
+  if(dx<0)next=(idx+1)%tabsArr.length;        // свайп влево — следующая
+  else next=(idx-1+tabsArr.length)%tabsArr.length; // свайп вправо — предыдущая
+  if(next!==idx){
+   showTab(tabsArr[next].dataset.tab);
+   window.scrollTo(0,0);
+  }
+ },{passive:true});
+})();
 
 // --- статистика ---
 function pilotStats(p){

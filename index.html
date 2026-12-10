@@ -1,0 +1,574 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#1a73e8">
+<title>Заезды</title>
+<style>
+*{box-sizing:border-box}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;margin:0;padding:10px;background:#f2f4f7;color:#1c1e21;max-width:760px;margin:0 auto}
+h1{font-size:20px;margin:10px 4px 4px}
+h2{font-size:16px;margin:4px 0 10px}
+.card{background:#fff;border-radius:12px;padding:14px;margin:10px 0;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.tabs{display:flex;overflow-x:auto;gap:6px;padding:8px 0;position:sticky;top:0;background:#f2f4f7;z-index:5}
+.tab{flex-shrink:0;padding:8px 14px;border-radius:20px;border:1px solid #d0d7e2;background:#fff;font-size:14px;color:#1c1e21;cursor:pointer}
+.tab.active{background:#1a73e8;color:#fff;border-color:#1a73e8}
+label{display:block;font-size:12px;color:#5f6368;margin:8px 0 3px}
+input,select{width:100%;padding:9px;border:1px solid #ccd3dd;border-radius:8px;font-size:16px;background:#fff}
+button.btn{display:inline-block;padding:9px 16px;border-radius:9px;border:none;background:#1a73e8;color:#fff;font-size:15px;cursor:pointer;margin-top:10px}
+button.btn.ghost{background:#eef2f7;color:#1a73e8}
+button.btn.danger{background:#fdecea;color:#c5221f}
+.btnrow{display:flex;gap:8px;margin-top:8px}
+.btnrow .btn{margin-top:0;flex:1}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+.col{flex:1;min-width:130px}
+.msg{font-size:14px;margin-top:8px;min-height:18px}
+.msg.ok{color:#137333}
+.msg.err{color:#c5221f}
+.muted{color:#5f6368;font-size:13px}
+.hidden{display:none}
+.tbl{width:100%;border-collapse:collapse;font-size:13px}
+.tbl th,.tbl td{border-bottom:1px solid #eceff3;padding:7px 5px;text-align:center}
+.tbl th{color:#5f6368;font-weight:600;font-size:12px}
+.tbl td:first-child,.tbl th:first-child{text-align:left;white-space:nowrap}
+.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.scroll .tbl{min-width:720px}
+.ava{width:56px;height:56px;border-radius:50%;object-fit:cover}
+.ava-ph{display:flex;align-items:center;justify-content:center;background:#e8f0fe;color:#1a73e8;font-size:24px;font-weight:700}
+.ava-edit{width:72px;height:72px;border-radius:50%;object-fit:cover;margin-top:6px}
+.pilot-head{display:flex;gap:12px;align-items:center}
+.pilot-info{min-width:0}
+.p-name{font-weight:700;font-size:16px}
+.p-line{font-size:13px;color:#5f6368;margin-top:2px}
+.sess{padding:10px 12px}
+.sess-top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.sess-top button{border:none;background:none;color:#c5221f;font-size:18px;cursor:pointer;padding:2px 6px}
+.pilot-card .tbl.mini{margin-top:10px}
+.note{font-size:12px;color:#5f6368;margin-top:8px}
+</style>
+</head>
+<body>
+<h1>Заезды</h1>
+<div class="tabs">
+<button class="tab active" data-tab="zaezd">Заезд</button>
+<button class="tab" data-tab="pilots">Пилоты</button>
+<button class="tab" data-tab="cars">Машины</button>
+<button class="tab" data-tab="journal">Журнал</button>
+<button class="tab" data-tab="analysis">Анализ</button>
+<button class="tab" data-tab="totals">Итоги</button>
+</div>
+
+<div class="page" id="page-zaezd">
+<div class="card">
+<h2>Новый заезд</h2>
+<form id="f-session">
+<label>Дата заезда</label>
+<input type="date" id="s-date">
+<div class="row">
+<div class="col"><label>Пилот</label><select id="s-pilot"></select></div>
+<div class="col"><label>Машина</label><select id="s-car"></select></div>
+</div>
+<div class="row">
+<div class="col"><label>Начало</label><input type="time" id="s-start"></div>
+<div class="col"><label>Окончание</label><input type="time" id="s-end"></div>
+</div>
+<label>Время в движении — необязательно (например 1:20)</label>
+<input type="text" id="s-drive" inputmode="numeric" placeholder="1:20 или минуты, например 80">
+<div class="note" id="s-hint">&nbsp;</div>
+<div class="msg" id="s-msg"></div>
+<button type="submit" class="btn">Сохранить заезд</button>
+</form>
+</div>
+</div>
+
+<div class="page hidden" id="page-pilots">
+<div class="card">
+<h2 id="p-form-title">Добавить пилота</h2>
+<form id="f-pilot">
+<label>Имя *</label>
+<input type="text" id="p-name">
+<label>Должность</label>
+<input type="text" id="p-position">
+<label>Звание</label>
+<input type="text" id="p-rank">
+<label>Техник</label>
+<input type="text" id="p-tech">
+<label>Фото</label>
+<input type="file" id="p-photo" accept="image/*">
+<img id="p-photo-preview" class="ava-edit" style="display:none" alt="">
+<div class="msg" id="p-msg"></div>
+<div class="btnrow">
+<button type="submit" class="btn" id="p-save-btn">Сохранить пилота</button>
+<button type="button" class="btn ghost hidden" id="p-cancel">Отмена</button>
+</div>
+</form>
+</div>
+<div id="pilots-list"></div>
+</div>
+
+<div class="page hidden" id="page-cars">
+<div class="card">
+<h2>Добавить машину</h2>
+<form id="f-car">
+<label>Название или номер *</label>
+<input type="text" id="c-name">
+<div class="msg" id="c-msg"></div>
+<button type="submit" class="btn">Сохранить машину</button>
+</form>
+</div>
+<div id="cars-list"></div>
+</div>
+
+<div class="page hidden" id="page-journal">
+<h2>Журнал заездов</h2>
+<div id="journal-list"></div>
+</div>
+
+<div class="page hidden" id="page-analysis">
+<h2>Анализ</h2>
+<div class="card">
+<label>Год</label>
+<select id="a-year"></select>
+<div class="note" id="a-period"></div>
+</div>
+<div class="card">
+<h2>Пилоты — время за рулём</h2>
+<div class="scroll" id="a-pilots"></div>
+<div class="note">Формат: ч:мин. Прочерк — заездов в этом месяце не было.</div>
+</div>
+<div class="card">
+<h2>Машины — время в движении</h2>
+<div class="scroll" id="a-cars"></div>
+</div>
+</div>
+
+<div class="page hidden" id="page-totals">
+<div class="card">
+<h2>Пилоты — время за рулём</h2>
+<div id="t-pilots"></div>
+</div>
+<div class="card">
+<h2>Машины — время в движении</h2>
+<div id="t-cars"></div>
+</div>
+<div class="card">
+<h2>Резервная копия</h2>
+<div class="btnrow">
+<button type="button" class="btn ghost" id="btn-export">Сохранить копию данных</button>
+<button type="button" class="btn ghost" id="btn-import">Загрузить копию</button>
+</div>
+<input type="file" id="file-import" accept=".json,application/json" style="display:none">
+<div class="msg" id="bk-msg"></div>
+</div>
+</div>
+
+<script>
+(function(){
+var KEY='zaezdy_app_data_v1';
+var MONTHS=['Янв','Фев','Мар','Апр','Май','Июн','Июл','Авг','Сен','Окт','Ноя','Дек'];
+var state=load();
+var editingPilotId=null;
+var pendingPhoto=null;
+
+function load(){
+ try{
+  var raw=localStorage.getItem(KEY);
+  if(raw){var st=JSON.parse(raw);if(st&&st.pilots&&st.cars&&st.sessions){if(!st.seq)st.seq=1;return st;}}
+ }catch(e){}
+ return{pilots:[],cars:[],sessions:[],seq:1};
+}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(state));}catch(e){}}
+function uid(){state.seq=(state.seq||1)+1;return 'i'+state.seq+'_'+Date.now().toString(36);}
+function esc(s){return String(s==null?'':s).split('&').join('&amp;').split('<').join('&lt;').split('>').join('&gt;');}
+function pad(n){return (n<10?'0':'')+n;}
+function parseHM(str){
+ if(str==null)return null;
+ var t=String(str).trim();
+ if(!t)return null;
+ var p=t.split(':');
+ if(p.length>2)return null;
+ var h=parseInt(p[0],10);
+ var m=p.length===2?parseInt(p[1],10):0;
+ if(isNaN(h)||isNaN(m))return null;
+ if(h<0||m<0||m>59)return null;
+ return h*60+m;
+}
+function fmt(min){
+ if(!min)return '0 мин';
+ var h=Math.floor(min/60),m=min%60;
+ if(h>0)return h+' ч '+pad(m)+' мин';
+ return m+' мин';
+}
+function fmtS(min){if(!min)return '—';return Math.floor(min/60)+':'+pad(min%60);}
+function hm(min){return pad(Math.floor(min/60))+':'+pad(min%60);}
+function sesDur(s){return (s.end-s.start+1440)%1440;}
+function carMin(s){return s.driveMin==null?sesDur(s):s.driveMin;}
+function getP(id){for(var i=0;i<state.pilots.length;i++)if(state.pilots[i].id===id)return state.pilots[i];return null;}
+function getC(id){for(var i=0;i<state.cars.length;i++)if(state.cars[i].id===id)return state.cars[i];return null;}
+function pname(id){var p=getP(id);return p?p.name:'—';}
+function cname(id){var c=getC(id);return c?c.name:'—';}
+function todayISO(){var d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());}
+
+// --- табы ---
+var tabs=document.querySelectorAll('.tab');
+for(var i=0;i<tabs.length;i++){
+ (function(btn){btn.addEventListener('click',function(){showTab(btn.dataset.tab);});})(tabs[i]);
+}
+function showTab(name){
+ for(var i=0;i<tabs.length;i++)tabs[i].classList.toggle('active',tabs[i].dataset.tab===name);
+ var secs=document.querySelectorAll('.page');
+ for(var j=0;j<secs.length;j++)secs[j].classList.toggle('hidden',secs[j].id!=='page-'+name);
+}
+
+// --- статистика ---
+function pilotStats(p){
+ var now=new Date(),Y=now.getFullYear(),M=now.getMonth(),curM=0,curY=0,all=0;
+ state.sessions.forEach(function(s){
+  if(s.pilotId!==p.id)return;
+  var parts=s.date.split('-'),sy=+parts[0],sm=+parts[1]-1;
+  var d=sesDur(s);
+  if(sy===Y&&sm===M)curM+=d;
+  if(sy===Y)curY+=d;
+  all+=d;
+ });
+ return{curM:curM,curY:curY,all:all};
+}
+function carStats(c){
+ var now=new Date(),Y=now.getFullYear(),M=now.getMonth(),curM=0,curY=0,all=0;
+ state.sessions.forEach(function(s){
+  if(s.carId!==c.id)return;
+  var parts=s.date.split('-'),sy=+parts[0],sm=+parts[1]-1;
+  var d=carMin(s);
+  if(sy===Y&&sm===M)curM+=d;
+  if(sy===Y)curY+=d;
+  all+=d;
+ });
+ return{curM:curM,curY:curY,all:all};
+}
+
+// --- фото ---
+function processPhoto(file,cb){
+ var r=new FileReader();
+ r.onload=function(){
+  var img=new Image();
+  img.onload=function(){
+   var max=320,k=Math.min(1,max/Math.max(img.width,img.height));
+   var c=document.createElement('canvas');
+   c.width=Math.max(1,Math.round(img.width*k));
+   c.height=Math.max(1,Math.round(img.height*k));
+   c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+   cb(c.toDataURL('image/jpeg',0.7));
+  };
+  img.src=r.result;
+ };
+ r.readAsDataURL(file);
+}
+document.getElementById('p-photo').addEventListener('change',function(){
+ var f=this.files&&this.files[0];
+ if(!f)return;
+ processPhoto(f,function(d){pendingPhoto=d;var pv=document.getElementById('p-photo-preview');pv.src=d;pv.style.display='block';});
+});
+
+// --- пилоты ---
+function resetPilotForm(){
+ editingPilotId=null;pendingPhoto=null;
+ document.getElementById('p-form-title').textContent='Добавить пилота';
+ document.getElementById('p-name').value='';
+ document.getElementById('p-position').value='';
+ document.getElementById('p-rank').value='';
+ document.getElementById('p-tech').value='';
+ document.getElementById('p-photo').value='';
+ var pv=document.getElementById('p-photo-preview');pv.src='';pv.style.display='none';
+ document.getElementById('p-cancel').classList.add('hidden');
+ document.getElementById('p-msg').textContent='';
+}
+function renderPilots(){
+ var box=document.getElementById('pilots-list');
+ if(!state.pilots.length){box.innerHTML='<div class="card"><p class="muted">Пока нет пилотов. Добавьте первого выше.</p></div>';return;}
+ var html='';
+ state.pilots.forEach(function(p){
+  var st=pilotStats(p);
+  html+='<div class="card pilot-card">';
+  html+='<div class="pilot-head">';
+  if(p.photo)html+='<img class="ava" src="'+p.photo+'" alt="">';
+  else html+='<div class="ava ava-ph">'+esc((p.name||'?').charAt(0).toUpperCase())+'</div>';
+  html+='<div class="pilot-info"><div class="p-name">'+esc(p.name)+'</div>';
+  if(p.position)html+='<div class="p-line">Должность: '+esc(p.position)+'</div>';
+  if(p.rank)html+='<div class="p-line">Звание: '+esc(p.rank)+'</div>';
+  if(p.tech)html+='<div class="p-line">Техник: '+esc(p.tech)+'</div>';
+  html+='</div></div>';
+  html+='<table class="tbl mini"><tr><th>Месяц</th><th>Год</th><th>Всё время</th></tr>';
+  html+='<tr><td>'+fmt(st.curM)+'</td><td>'+fmt(st.curY)+'</td><td>'+fmt(st.all)+'</td></tr></table>';
+  html+='<div class="btnrow"><button type="button" class="btn ghost" data-act="edit-pilot" data-id="'+p.id+'">Изменить</button>';
+  html+='<button type="button" class="btn ghost danger" data-act="del-pilot" data-id="'+p.id+'">Удалить</button></div>';
+  html+='</div>';
+ });
+ box.innerHTML=html;
+}
+document.getElementById('f-pilot').addEventListener('submit',function(e){
+ e.preventDefault();
+ var name=document.getElementById('p-name').value.trim();
+ if(!name){document.getElementById('p-msg').className='msg err';document.getElementById('p-msg').textContent='Введите имя пилота';return;}
+ var msg=document.getElementById('p-msg');
+ if(editingPilotId){
+  var p=getP(editingPilotId);
+  if(p){p.name=name;p.position=document.getElementById('p-position').value.trim();p.rank=document.getElementById('p-rank').value.trim();p.tech=document.getElementById('p-tech').value.trim();if(pendingPhoto!==null)p.photo=pendingPhoto;}
+  msg.className='msg ok';msg.textContent='Пилот обновлён';
+ }else{
+  state.pilots.push({id:uid(),name:name,position:document.getElementById('p-position').value.trim(),rank:document.getElementById('p-rank').value.trim(),tech:document.getElementById('p-tech').value.trim(),photo:pendingPhoto});
+  msg.className='msg ok';msg.textContent='Пилот добавлен';
+ }
+ save();resetPilotForm();renderAll();
+});
+document.getElementById('p-cancel').addEventListener('click',resetPilotForm);
+document.getElementById('pilots-list').addEventListener('click',function(e){
+ var t=e.target.closest('[data-act]');
+ if(!t)return;
+ var id=t.dataset.id;
+ if(t.dataset.act==='edit-pilot'){
+  var p=getP(id);if(!p)return;
+  editingPilotId=id;pendingPhoto=p.photo||null;
+  document.getElementById('p-form-title').textContent='Изменить пилота';
+  document.getElementById('p-name').value=p.name||'';
+  document.getElementById('p-position').value=p.position||'';
+  document.getElementById('p-rank').value=p.rank||'';
+  document.getElementById('p-tech').value=p.tech||'';
+  var pv=document.getElementById('p-photo-preview');
+  if(p.photo){pv.src=p.photo;pv.style.display='block';}else{pv.src='';pv.style.display='none';}
+  document.getElementById('p-cancel').classList.remove('hidden');
+  showTab('pilots');
+  window.scrollTo(0,0);
+ }
+ if(t.dataset.act==='del-pilot'){
+  if(confirm('Удалить пилота? Его заезды останутся в журнале.')){
+   state.pilots=state.pilots.filter(function(x){return x.id!==id;});
+   save();renderAll();
+  }
+ }
+});
+
+// --- машины ---
+function renderCars(){
+ var box=document.getElementById('cars-list');
+ if(!state.cars.length){box.innerHTML='<div class="card"><p class="muted">Пока нет машин. Добавьте первую выше.</p></div>';return;}
+ var html='';
+ state.cars.forEach(function(c){
+  var st=carStats(c);
+  html+='<div class="card"><div class="p-name">'+esc(c.name)+'</div>';
+  html+='<table class="tbl mini"><tr><th>Месяц</th><th>Год</th><th>Всё время</th></tr>';
+  html+='<tr><td>'+fmt(st.curM)+'</td><td>'+fmt(st.curY)+'</td><td>'+fmt(st.all)+'</td></tr></table>';
+  html+='<div class="btnrow"><button type="button" class="btn ghost danger" data-act="del-car" data-id="'+c.id+'">Удалить</button></div></div>';
+ });
+ box.innerHTML=html;
+}
+document.getElementById('f-car').addEventListener('submit',function(e){
+ e.preventDefault();
+ var name=document.getElementById('c-name').value.trim();
+ var msg=document.getElementById('c-msg');
+ if(!name){msg.className='msg err';msg.textContent='Введите название машины';return;}
+ state.cars.push({id:uid(),name:name});
+ document.getElementById('c-name').value='';
+ msg.className='msg ok';msg.textContent='Машина добавлена';
+ save();renderAll();
+});
+document.getElementById('cars-list').addEventListener('click',function(e){
+ var t=e.target.closest('[data-act]');
+ if(!t)return;
+ if(t.dataset.act==='del-car'){
+  if(confirm('Удалить машину? Её заезды останутся в журнале.')){
+   state.cars=state.cars.filter(function(x){return x.id!==t.dataset.id;});
+   save();renderAll();
+  }
+ }
+});
+
+// --- селекты заезда ---
+function renderSelects(){
+ var psel=document.getElementById('s-pilot');
+ var csel=document.getElementById('s-car');
+ var ph='<option value="">— выберите —</option>';
+ psel.innerHTML=ph+state.pilots.map(function(p){return '<option value="'+p.id+'">'+esc(p.name)+'</option>';}).join('');
+ csel.innerHTML=ph+state.cars.map(function(c){return '<option value="'+c.id+'">'+esc(c.name)+'</option>';}).join('');
+}
+
+// --- заезды ---
+function updateHint(){
+ var st=parseHM(document.getElementById('s-start').value);
+ var en=parseHM(document.getElementById('s-end').value);
+ var hint=document.getElementById('s-hint');
+ if(st==null||en==null){hint.textContent='\u00a0';return;}
+ var dur=(en-st+1440)%1440;
+ hint.textContent='Итого: заезд '+fmt(dur);
+}
+document.getElementById('s-start').addEventListener('input',updateHint);
+document.getElementById('s-end').addEventListener('input',updateHint);
+document.getElementById('f-session').addEventListener('submit',function(e){
+ e.preventDefault();
+ var msg=document.getElementById('s-msg');
+ var date=document.getElementById('s-date').value;
+ var pid=document.getElementById('s-pilot').value;
+ var cid=document.getElementById('s-car').value;
+ var st=parseHM(document.getElementById('s-start').value);
+ var en=parseHM(document.getElementById('s-end').value);
+ var drive=parseHM(document.getElementById('s-drive').value);
+ if(!date){msg.className='msg err';msg.textContent='Выберите дату заезда';return;}
+ if(!pid){msg.className='msg err';msg.textContent='Выберите пилота';return;}
+ if(!cid){msg.className='msg err';msg.textContent='Выберите машину';return;}
+ if(st==null||en==null){msg.className='msg err';msg.textContent='Укажите время начала и окончания';return;}
+ var dur=(en-st+1440)%1440;
+ if(drive!=null&&drive>dur){msg.className='msg err';msg.textContent='Время в движении не может быть больше времени заезда ('+fmt(dur)+')';return;}
+ state.sessions.push({id:uid(),date:date,pilotId:pid,carId:cid,start:st,end:en,driveMin:drive});
+ save();
+ msg.className='msg ok';msg.textContent='Заезд сохранён: '+fmt(dur);
+ document.getElementById('s-drive').value='';
+ document.getElementById('s-date').value=todayISO();
+ renderAll();
+});
+
+// --- журнал ---
+function renderJournal(){
+ var box=document.getElementById('journal-list');
+ if(!state.sessions.length){box.innerHTML='<div class="card"><p class="muted">Заездов пока нет.</p></div>';return;}
+ var arr=state.sessions.slice().sort(function(a,b){
+  if(a.date!==b.date)return a.date<b.date?1:-1;
+  return b.start-a.start;
+ });
+ var html='';
+ arr.forEach(function(s){
+  var dur=sesDur(s);
+  html+='<div class="card sess"><div class="sess-top"><div><b>'+esc(pname(s.pilotId))+'</b> · '+esc(cname(s.carId))+'</div>';
+  html+='<button type="button" data-act="del-sess" data-id="'+s.id+'" aria-label="Удалить">&#10005;</button></div>';
+  html+='<div class="muted">'+esc(s.date)+' · '+hm(s.start)+'–'+hm(s.end)+' · всего '+fmt(dur);
+  if(s.driveMin!=null)html+=' · движение '+fmt(s.driveMin);
+  html+='</div></div>';
+ });
+ box.innerHTML=html;
+}
+document.getElementById('journal-list').addEventListener('click',function(e){
+ var t=e.target.closest('[data-act]');
+ if(!t)return;
+ if(t.dataset.act==='del-sess'){
+  if(confirm('Удалить этот заезд?')){
+   state.sessions=state.sessions.filter(function(x){return x.id!==t.dataset.id;});
+   save();renderAll();
+  }
+ }
+});
+
+// --- итоги ---
+function renderTotals(){
+ var tp=document.getElementById('t-pilots');
+ var tc=document.getElementById('t-cars');
+ var rows=state.pilots.map(function(p){return{name:p.name,min:pilotStats(p).all};}).sort(function(a,b){return b.min-a.min;});
+ tp.innerHTML=rows.length?rows.map(function(r){return '<div class="sess-top" style="padding:6px 0;border-bottom:1px solid #eceff3"><span>'+esc(r.name)+'</span><b>'+fmt(r.min)+'</b></div>';}).join(''):'<p class="muted">Нет данных.</p>';
+ var rows2=state.cars.map(function(c){return{name:c.name,min:carStats(c).all};}).sort(function(a,b){return b.min-a.min;});
+ tc.innerHTML=rows2.length?rows2.map(function(r){return '<div class="sess-top" style="padding:6px 0;border-bottom:1px solid #eceff3"><span>'+esc(r.name)+'</span><b>'+fmt(r.min)+'</b></div>';}).join(''):'<p class="muted">Нет данных.</p>';
+}
+
+// --- анализ ---
+function fillYearSelect(){
+ var sel=document.getElementById('a-year');
+ var years={};
+ var nowY=new Date().getFullYear();
+ years[nowY]=true;
+ state.sessions.forEach(function(s){var y=+String(s.date).slice(0,4);if(!isNaN(y))years[y]=true;});
+ var list=Object.keys(years).map(Number).sort(function(a,b){return b-a;});
+ sel.innerHTML=list.map(function(y){return '<option value="'+y+'">'+y+'</option>';}).join('');
+ var stored=sel.dataset.selected;
+ if(stored&&years[+stored])sel.value=stored;
+ else sel.value=String(nowY);
+}
+document.getElementById('a-year').addEventListener('change',function(){
+ this.dataset.selected=this.value;
+ renderAnalysis();
+});
+function buildYearTable(items,headerLabel){
+ var Y=parseInt(document.getElementById('a-year').value,10)||new Date().getFullYear();
+ var html='<table class="tbl"><tr><th>'+headerLabel+'</th>';
+ for(var m=0;m<12;m++)html+='<th>'+MONTHS[m]+'</th>';
+ html+='<th>Год</th><th>Всё время</th></tr>';
+ if(!items.length){
+  html+='<tr><td colspan="15" class="muted">Нет данных.</td></tr></table>';
+  return html;
+ }
+ items.forEach(function(it){
+  html+='<tr><td>'+esc(it.label)+'</td>';
+  for(var m=0;m<12;m++)html+='<td>'+fmtS(it.arr[m])+'</td>';
+  html+='<td>'+fmtS(it.yearTotal)+'</td><td>'+fmtS(it.all)+'</td></tr>';
+ });
+ html+='</table>';
+ return html;
+}
+function renderAnalysis(){
+ var Y=parseInt(document.getElementById('a-year').value,10)||new Date().getFullYear();
+ document.getElementById('a-period').textContent='Показаны все 12 месяцев '+Y+' года, итог за год и за всё время.';
+ var pilots=state.pilots.map(function(p){
+  var arr=[0,0,0,0,0,0,0,0,0,0,0,0],yearTotal=0,all=0;
+  state.sessions.forEach(function(s){
+   if(s.pilotId!==p.id)return;
+   var parts=String(s.date).split('-'),sy=+parts[0],sm=+parts[1]-1;
+   var d=sesDur(s);
+   if(sy===Y){arr[sm]+=d;yearTotal+=d;}
+   all+=d;
+  });
+  return{label:p.name,arr:arr,yearTotal:yearTotal,all:all};
+ }).sort(function(a,b){return b.yearTotal-a.yearTotal;});
+ document.getElementById('a-pilots').innerHTML=buildYearTable(pilots,'Пилот');
+ var cars=state.cars.map(function(c){
+  var arr=[0,0,0,0,0,0,0,0,0,0,0,0],yearTotal=0,all=0;
+  state.sessions.forEach(function(s){
+   if(s.carId!==c.id)return;
+   var parts=String(s.date).split('-'),sy=+parts[0],sm=+parts[1]-1;
+   var d=carMin(s);
+   if(sy===Y){arr[sm]+=d;yearTotal+=d;}
+   all+=d;
+  });
+  return{label:c.name,arr:arr,yearTotal:yearTotal,all:all};
+ }).sort(function(a,b){return b.yearTotal-a.yearTotal;});
+ document.getElementById('a-cars').innerHTML=buildYearTable(cars,'Машина');
+}
+
+// --- копия данных ---
+document.getElementById('btn-export').addEventListener('click',function(){
+ var msg=document.getElementById('bk-msg');
+ try{
+  var blob=new Blob([JSON.stringify(state)],{type:'application/json'});
+  var a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download='zaezdy_backup_'+todayISO()+'.json';
+  document.body.appendChild(a);a.click();a.remove();
+  msg.className='msg ok';msg.textContent='Копия сохранена. Храните файл в «Файлах».';
+ }catch(e){msg.className='msg err';msg.textContent='Не удалось сохранить: '+e.message;}
+});
+document.getElementById('btn-import').addEventListener('click',function(){document.getElementById('file-import').click();});
+document.getElementById('file-import').addEventListener('change',function(){
+ var f=this.files&&this.files[0];
+ if(!f)return;
+ var msg=document.getElementById('bk-msg');
+ var r=new FileReader();
+ r.onload=function(){
+  try{
+   var st=JSON.parse(r.result);
+   if(!st||!st.pilots||!st.cars||!st.sessions)throw new Error('неверный формат файла');
+   if(!st.seq)st.seq=1;
+   state=st;save();fillYearSelect();renderAll();
+   msg.className='msg ok';msg.textContent='Данные восстановлены';
+  }catch(e){msg.className='msg err';msg.textContent='Ошибка загрузки: '+e.message;}
+ };
+ r.readAsText(f);
+ this.value='';
+});
+
+// --- общий рендер ---
+function renderAll(){
+ renderSelects();renderPilots();renderCars();renderJournal();renderTotals();fillYearSelect();renderAnalysis();
+}
+document.getElementById('s-date').value=todayISO();
+renderAll();
+})();
+</script>
+</body>
+</html>

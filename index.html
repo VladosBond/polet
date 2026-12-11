@@ -21,7 +21,7 @@ input,select{width:100%;padding:9px;border:1px solid #ccd3dd;border-radius:8px;f
 button.btn{display:inline-block;padding:9px 16px;border-radius:9px;border:none;background:#1a73e8;color:#fff;font-size:15px;cursor:pointer;margin-top:10px}
 button.btn.ghost{background:#eef2f7;color:#1a73e8}
 button.btn.danger{background:#fdecea;color:#c5221f}
-.btnrow{display:flex;gap:8px;margin-top:8px}
+.btnrow{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
 .btnrow .btn{margin-top:0;flex:1}
 .row{display:flex;gap:10px;flex-wrap:wrap}
 .col{flex:1;min-width:130px}
@@ -48,6 +48,8 @@ button.btn.danger{background:#fdecea;color:#c5221f}
 .sess-top button{border:none;background:none;color:#c5221f;font-size:18px;cursor:pointer;padding:2px 6px}
 .pilot-card .tbl.mini{margin-top:10px}
 .note{font-size:12px;color:#5f6368;margin-top:8px}
+.chkline{display:flex;align-items:center;gap:6px;font-size:13px;color:#5f6368;margin-top:8px}
+.chkline input{width:auto;padding:0}
 </style>
 </head>
 <body>
@@ -59,6 +61,7 @@ button.btn.danger{background:#fdecea;color:#c5221f}
 <button class="tab" data-tab="journal">Журнал</button>
 <button class="tab" data-tab="analysis">Анализ</button>
 <button class="tab" data-tab="totals">Итоги</button>
+<button class="tab" data-tab="sync">Настройки</button>
 </div>
 
 <div class="page" id="page-zaezd">
@@ -165,13 +168,48 @@ button.btn.danger{background:#fdecea;color:#c5221f}
 </div>
 </div>
 
+<div class="page hidden" id="page-sync">
+<div class="card">
+<h2>Общее хранилище</h2>
+<label>Владелец репозитория</label>
+<input type="text" id="cfg-owner" placeholder="VladosBond">
+<label>Репозиторий</label>
+<input type="text" id="cfg-repo" placeholder="polet">
+<label>Ветка</label>
+<input type="text" id="cfg-branch" placeholder="main">
+<label>Токен (github_pat_…)</label>
+<input type="password" id="cfg-token" placeholder="вставьте свой токен">
+<div class="chkline"><input type="checkbox" id="cfg-show"><span>Показать токен</span></div>
+<div class="btnrow">
+<button type="button" class="btn" id="cfg-save">Сохранить настройки</button>
+<button type="button" class="btn ghost" id="cfg-test">Проверить связь</button>
+<button type="button" class="btn ghost" id="cfg-pull">Загрузить данные с GitHub</button>
+</div>
+<div class="note">Токен хранится только на этом устройстве и никуда, кроме GitHub, не отправляется. Второму участнику нужно создать свой токен на этот же репозиторий и ввести его здесь же. Данные лежат в файле data.json в репозитории — общие для всех.</div>
+<div class="msg" id="cfg-msg"></div>
+</div>
+</div>
+
 <script>
 (function(){
 var KEY='zaezdy_app_data_v1';
+var CFG_KEY='zaezdy_sync_cfg_v1';
 var MONTHS=['Янв','Фев','Мар','Апр','Май','Июн','Июл','Авг','Сен','Окт','Ноя','Дек'];
 var state=load();
 var editingPilotId=null;
 var pendingPhoto=null;
+
+// --- конфиг синхронизации ---
+var cfg={owner:'',repo:'',branch:'main',token:''};
+try{var c=JSON.parse(localStorage.getItem(CFG_KEY)||'{}');if(c&&c.owner){cfg.owner=c.owner;cfg.repo=c.repo;cfg.branch=c.branch||'main';cfg.token=c.token||'';}}catch(e){}
+function saveCfg(){try{localStorage.setItem(CFG_KEY,JSON.stringify(cfg));}catch(e){}}
+function fillCfgForm(){
+ document.getElementById('cfg-owner').value=cfg.owner;
+ document.getElementById('cfg-repo').value=cfg.repo;
+ document.getElementById('cfg-branch').value=cfg.branch;
+ document.getElementById('cfg-token').value=cfg.token;
+}
+function setSyncMsg(t,ok){var m=document.getElementById('cfg-msg');m.className=ok?'msg ok':'msg err';m.textContent=t;}
 
 function load(){
  try{
@@ -180,7 +218,7 @@ function load(){
  }catch(e){}
  return{pilots:[],cars:[],sessions:[],seq:1};
 }
-function save(){try{localStorage.setItem(KEY,JSON.stringify(state));}catch(e){}}
+function save(push){try{localStorage.setItem(KEY,JSON.stringify(state));}catch(e){}if(push!==false)queuePush();}
 function uid(){state.seq=(state.seq||1)+1;return 'i'+state.seq+'_'+Date.now().toString(36);}
 function esc(s){return String(s==null?'':s).split('&').join('&amp;').split('<').join('&lt;').split('>').join('&gt;');}
 function pad(n){return (n<10?'0':'')+n;}
@@ -212,61 +250,178 @@ function pname(id){var p=getP(id);return p?p.name:'—';}
 function cname(id){var c=getC(id);return c?c.name:'—';}
 function todayISO(){var d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());}
 
-// --- табы ---
+// --- табы и свайпы ---
 var tabs=document.querySelectorAll('.tab');
-var tabsArr=[];
-for(var i=0;i<tabs.length;i++)tabsArr.push(tabs[i]);
+var pages=document.querySelectorAll('.page');
 function showTab(name){
  for(var i=0;i<tabs.length;i++)tabs[i].classList.toggle('active',tabs[i].dataset.tab===name);
- var secs=document.querySelectorAll('.page');
- for(var j=0;j<secs.length;j++)secs[j].classList.toggle('hidden',secs[j].id!=='page-'+name);
+ for(var j=0;j<pages.length;j++)pages[j].classList.toggle('hidden',pages[j].id!=='page-'+name);
 }
 for(var i=0;i<tabs.length;i++){
  (function(btn){btn.addEventListener('click',function(){showTab(btn.dataset.tab);});})(tabs[i]);
 }
+var swipeX=0,swipeY=0,swiping=false;
+document.addEventListener('touchstart',function(e){
+ if(e.touches.length>1){swiping=false;return;}
+ swipeX=e.touches[0].clientX;
+ swipeY=e.touches[0].clientY;
+ swiping=true;
+},{passive:true});
+document.addEventListener('touchend',function(e){
+ if(!swiping)return;
+ swiping=false;
+ var t=e.changedTouches[0];
+ var dx=t.clientX-swipeX,dy=t.clientY-swipeY;
+ if(Math.abs(dx)<60||Math.abs(dx)<Math.abs(dy)*2)return;
+ var order=[];
+ for(var k=0;k<tabs.length;k++)order.push(tabs[k].dataset.tab);
+ var idx=order.indexOf(document.querySelector('.tab.active').dataset.tab);
+ if(idx<0)return;
+ var next=dx<0?(idx+1)%order.length:(idx-1+order.length)%order.length;
+ showTab(order[next]);
+},{passive:true});
 
-// --- свайпы между вкладками ---
-(function(){
- var sx=0,sy=0,tracking=false;
- var THRESHOLD=60;        // минимальная длина свайпа по горизонтали
- var VERTICAL_LIMIT=40;   // вертикальный сдвиг больше этого — не свайп
- function currentIdx(){
-  for(var i=0;i<tabsArr.length;i++)if(tabsArr[i].classList.contains('active'))return i;
-  return -1;
- }
- document.addEventListener('touchstart',function(e){
-  if(e.touches.length!==1)return;
-  var t=e.target;
-  // не мешаем горизонтальной прокрутке таблиц и панели вкладок
-  if(t.closest&&t.closest('.scroll'))return;
-  if(t.closest&&t.closest('.tabs'))return;
-  sx=e.touches[0].clientX;
-  sy=e.touches[0].clientY;
-  tracking=true;
- },{passive:true});
- document.addEventListener('touchmove',function(e){
-  if(!tracking)return;
-  var dx=Math.abs(e.touches[0].clientX-sx);
-  var dy=Math.abs(e.touches[0].clientY-sy);
-  if(dy>VERTICAL_LIMIT&&dy>dx)tracking=false; // это вертикальная прокрутка
- },{passive:true});
- document.addEventListener('touchend',function(e){
-  if(!tracking)return;
-  tracking=false;
-  var dx=e.changedTouches[0].clientX-sx;
-  var dy=e.changedTouches[0].clientY-sy;
-  if(Math.abs(dx)<THRESHOLD||Math.abs(dx)<Math.abs(dy)*2)return;
-  var idx=currentIdx();
-  if(idx===-1)return;
-  var next=idx;
-  if(dx<0)next=(idx+1)%tabsArr.length;        // свайп влево — следующая
-  else next=(idx-1+tabsArr.length)%tabsArr.length; // свайп вправо — предыдущая
-  if(next!==idx){
-   showTab(tabsArr[next].dataset.tab);
-   window.scrollTo(0,0);
+// --- GitHub API ---
+function apiHeaders(){
+ return{'Authorization':'Bearer '+cfg.token,'Accept':'application/vnd.github+json'};
+}
+function fileApi(){
+ return 'https://api.github.com/repos/'+encodeURIComponent(cfg.owner)+'/'+encodeURIComponent(cfg.repo)+'/contents/data.json?ref='+encodeURIComponent(cfg.branch||'main');
+}
+function decodeB64(b64){
+ var bin=atob(String(b64).replace(/\s/g,''));
+ var bytes=new Uint8Array(bin.length);
+ for(var i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
+ return new TextDecoder('utf-8').decode(bytes);
+}
+function encodeB64(str){
+ var bytes=new TextEncoder().encode(str);
+ var bin='';
+ for(var i=0;i<bytes.length;i++)bin+=String.fromCharCode(bytes[i]);
+ return btoa(bin);
+}
+function remoteGet(cb){
+ if(!cfg.token||!cfg.owner||!cfg.repo){cb('нет настроек');return;}
+ fetch(fileApi(),{headers:apiHeaders()}).then(function(r){
+  if(r.status===404){cb(null,null);return;}
+  if(!r.ok){cb('HTTP '+r.status);return;}
+  r.json().then(function(j){
+   var sha=j.sha||null;
+   var content=j.content?decodeB64(j.content):null;
+   if(!content){
+    cb(null,{sha:sha,data:null});
+    return;
+   }
+   var data=null;
+   try{data=JSON.parse(content);}catch(e){}
+   cb(null,{sha:sha,data:data});
+  },function(e){cb('не удалось прочитать ответ');});
+ },function(e){cb('нет соединения');});
+}
+function remotePut(merged,sha,cb,retry){
+ var body={message:'Обновление данных заездов',branch:cfg.branch||'main',content:encodeB64(JSON.stringify(merged))};
+ if(sha)body.sha=sha;
+ fetch(fileApi(),{method:'PUT',headers:{'Authorization':'Bearer '+cfg.token,'Accept':'application/vnd.github+json','Content-Type':'application/json'},body:JSON.stringify(body)}).then(function(r){
+  if(r.ok){cb(null);return;}
+  if((r.status===409||r.status===422)&&!retry){
+   r.json().then(function(){
+    remoteGet(function(err,remote){
+     if(err||!remote||!remote.sha){cb('конфликт записи, попробуйте ещё раз');return;}
+     remotePut(merged,remote.sha,cb,true);
+    });
+   },function(){cb('HTTP '+r.status);});
+   return;
   }
- },{passive:true});
-})();
+  r.json().then(function(j){cb((j&&j.message)?('HTTP '+r.status+': '+j.message):('HTTP '+r.status));},function(){cb('HTTP '+r.status);});
+ },function(){cb('нет соединения');});
+}
+function rich(o){var n=0;for(var k in o){var v=o[k];if(v!=null&&v!=='')n++;}return n;}
+function mergeStates(a,b){
+ function union(la,lb,richerWins){
+  var m={};
+  (lb||[]).forEach(function(x){if(x&&x.id)m[x.id]=x;});
+  (la||[]).forEach(function(x){
+   if(!x||!x.id)return;
+   var y=m[x.id];
+   if(!y)m[x.id]=x;
+   else if(richerWins&&rich(x)>rich(y))m[x.id]=x;
+  });
+  return Object.keys(m).map(function(k){return m[k];});
+ }
+ return{
+  pilots:union(a.pilots,b.pilots,true),
+  cars:union(a.cars,b.cars,true),
+  sessions:union(a.sessions,b.sessions,false),
+  seq:Math.max(a.seq||1,b.seq||1)
+ };
+}
+var pushTimer=null;
+function queuePush(){
+ if(!cfg.token||!cfg.owner||!cfg.repo)return;
+ if(pushTimer)clearTimeout(pushTimer);
+ pushTimer=setTimeout(pushNow,1500);
+}
+function pushNow(){
+ pushTimer=null;
+ remoteGet(function(err,remote){
+  if(err){setSyncMsg('Не удалось синхронизировать: '+err,false);return;}
+  var remoteData=(remote&&remote.data)?remote.data:null;
+  var merged=remoteData?mergeStates(state,remoteData):state;
+  remotePut(merged,remote?remote.sha:null,function(err2){
+   if(err2){setSyncMsg('Не удалось сохранить на GitHub: '+err2,false);return;}
+   state=merged;
+   try{localStorage.setItem(KEY,JSON.stringify(state));}catch(e){}
+   setSyncMsg('Синхронизировано: '+state.sessions.length+' заездов, '+state.pilots.length+' пилотов ✓',true);
+   renderAll();
+  });
+ });
+}
+function doPull(){
+ if(!cfg.token||!cfg.owner||!cfg.repo){setSyncMsg('Сначала заполните и сохраните настройки',false);return;}
+ setSyncMsg('Подключаюсь к GitHub…',true);
+ remoteGet(function(err,remote){
+  if(err){setSyncMsg('GitHub недоступен: '+err,false);return;}
+  var remoteData=(remote&&remote.data)?remote.data:null;
+  if(remoteData){
+   state=mergeStates(state,remoteData);
+   try{localStorage.setItem(KEY,JSON.stringify(state));}catch(e){}
+   setSyncMsg('Данные загружены: '+state.sessions.length+' заездов, '+state.pilots.length+' пилотов ✓',true);
+  }else{
+   setSyncMsg('Файл data.json на GitHub пока пуст — он создастся при первом сохранении',true);
+  }
+  renderAll();
+ });
+}
+
+// --- настройки ---
+document.getElementById('cfg-show').addEventListener('change',function(){
+ document.getElementById('cfg-token').type=this.checked?'text':'password';
+});
+document.getElementById('cfg-save').addEventListener('click',function(){
+ var owner=document.getElementById('cfg-owner').value.trim();
+ var repo=document.getElementById('cfg-repo').value.trim();
+ var branch=document.getElementById('cfg-branch').value.trim()||'main';
+ var token=document.getElementById('cfg-token').value.trim();
+ if(!owner||!repo){setSyncMsg('Укажите владельца и репозиторий',false);return;}
+ if(!token){setSyncMsg('Вставьте токен',false);return;}
+ cfg.owner=owner;cfg.repo=repo;cfg.branch=branch;cfg.token=token;
+ saveCfg();
+ setSyncMsg('Настройки сохранены ✓ Загружаю данные…',true);
+ doPull();
+});
+document.getElementById('cfg-test').addEventListener('click',function(){
+ if(!cfg.owner||!cfg.repo||!cfg.token){setSyncMsg('Сначала заполните и сохраните настройки',false);return;}
+ setSyncMsg('Проверяю связь…',true);
+ remoteGet(function(err,remote){
+  if(err){setSyncMsg('Ошибка: '+err,false);return;}
+  if(remote&&remote.data){
+   setSyncMsg('Связь есть ✓ На GitHub: '+(remote.data.sessions?remote.data.sessions.length:0)+' заездов, '+(remote.data.pilots?remote.data.pilots.length:0)+' пилотов',true);
+  }else{
+   setSyncMsg('Связь есть ✓ Файл data.json пока не создан — появится при первом сохранении',true);
+  }
+ });
+});
+document.getElementById('cfg-pull').addEventListener('click',doPull);
 
 // --- статистика ---
 function pilotStats(p){
@@ -613,6 +768,8 @@ function renderAll(){
 }
 document.getElementById('s-date').value=todayISO();
 renderAll();
+fillCfgForm();
+if(cfg.token&&cfg.owner&&cfg.repo)doPull();
 })();
 </script>
 </body>

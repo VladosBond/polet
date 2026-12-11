@@ -21,7 +21,7 @@ input,select{width:100%;padding:9px;border:1px solid #ccd3dd;border-radius:8px;f
 button.btn{display:inline-block;padding:9px 16px;border-radius:9px;border:none;background:#1a73e8;color:#fff;font-size:15px;cursor:pointer;margin-top:10px}
 button.btn.ghost{background:#eef2f7;color:#1a73e8}
 button.btn.danger{background:#fdecea;color:#c5221f}
-.btnrow{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+.btnrow{display:flex;gap:8px;margin-top:8px}
 .btnrow .btn{margin-top:0;flex:1}
 .row{display:flex;gap:10px;flex-wrap:wrap}
 .col{flex:1;min-width:130px}
@@ -48,12 +48,14 @@ button.btn.danger{background:#fdecea;color:#c5221f}
 .sess-top button{border:none;background:none;color:#c5221f;font-size:18px;cursor:pointer;padding:2px 6px}
 .pilot-card .tbl.mini{margin-top:10px}
 .note{font-size:12px;color:#5f6368;margin-top:8px}
-.chkline{display:flex;align-items:center;gap:6px;font-size:13px;color:#5f6368;margin-top:8px}
-.chkline input{width:auto;padding:0}
+#upd-banner{display:none;background:#1a73e8;color:#fff;border-radius:12px;padding:10px 14px;margin:10px 0;font-size:14px;align-items:center;justify-content:space-between;gap:8px}
+#upd-banner.show{display:flex}
+#upd-banner button{background:#fff;color:#1a73e8;border:none;border-radius:8px;padding:8px 12px;font-size:14px;font-weight:600;flex-shrink:0}
 </style>
 </head>
 <body>
 <h1>Заезды</h1>
+<div id="upd-banner"><span>Доступна новая версия приложения</span><button type="button" id="upd-banner-btn">Обновить</button></div>
 <div class="tabs">
 <button class="tab active" data-tab="zaezd">Заезд</button>
 <button class="tab" data-tab="pilots">Пилоты</button>
@@ -61,7 +63,7 @@ button.btn.danger{background:#fdecea;color:#c5221f}
 <button class="tab" data-tab="journal">Журнал</button>
 <button class="tab" data-tab="analysis">Анализ</button>
 <button class="tab" data-tab="totals">Итоги</button>
-<button class="tab" data-tab="sync">Настройки</button>
+<button class="tab" data-tab="settings">Настройки</button>
 </div>
 
 <div class="page" id="page-zaezd">
@@ -168,57 +170,58 @@ button.btn.danger{background:#fdecea;color:#c5221f}
 </div>
 </div>
 
-<div class="page hidden" id="page-sync">
+<div class="page hidden" id="page-settings">
 <div class="card">
-<h2>Общее хранилище</h2>
-<label>Владелец репозитория</label>
-<input type="text" id="cfg-owner" placeholder="VladosBond">
+<h2>Синхронизация (общая база)</h2>
+<label>Владелец (логин GitHub)</label>
+<input type="text" id="st-owner" placeholder="VladosBond">
 <label>Репозиторий</label>
-<input type="text" id="cfg-repo" placeholder="polet">
+<input type="text" id="st-repo" placeholder="polet">
 <label>Ветка</label>
-<input type="text" id="cfg-branch" placeholder="main">
-<label>Токен (github_pat_…)</label>
-<input type="password" id="cfg-token" placeholder="вставьте свой токен">
-<div class="chkline"><input type="checkbox" id="cfg-show"><span>Показать токен</span></div>
+<input type="text" id="st-branch" placeholder="main">
+<label>Токен доступа (github_pat_…)</label>
+<input type="password" id="st-token" placeholder="github_pat_…" autocomplete="off">
+<label style="display:flex;align-items:center;gap:6px"><input type="checkbox" id="st-show" style="width:auto"> Показать токен</label>
+<div class="msg" id="st-msg"></div>
+<div class="msg" id="sync-status"></div>
 <div class="btnrow">
-<button type="button" class="btn" id="cfg-save">Сохранить настройки</button>
-<button type="button" class="btn ghost" id="cfg-test">Проверить связь</button>
-<button type="button" class="btn ghost" id="cfg-pull">Загрузить данные с GitHub</button>
+<button type="button" class="btn" id="st-save">Сохранить настройки</button>
+<button type="button" class="btn ghost" id="st-test">Проверить связь</button>
 </div>
-<div class="note">Токен хранится только на этом устройстве и никуда, кроме GitHub, не отправляется. Второму участнику нужно создать свой токен на этот же репозиторий и ввести его здесь же. Данные лежат в файле data.json в репозитории — общие для всех.</div>
-<div class="msg" id="cfg-msg"></div>
+<div class="note">Одинаковые владелец, репозиторий и ветка — у всех, кто ведёт учёт. Токен у каждого свой.</div>
+</div>
+<div class="card">
+<h2>Обновление приложения</h2>
+<p class="muted">Кнопка проверяет GitHub на новую версию приложения и загружает её, обходя кэш. Также приложение проверяет обновления само при каждом открытии — тогда наверху появляется плашка «Доступна новая версия».</p>
+<button type="button" class="btn" id="btn-update">Проверить обновления</button>
+<div class="msg" id="upd-msg"></div>
 </div>
 </div>
 
 <script>
 (function(){
 var KEY='zaezdy_app_data_v1';
-var CFG_KEY='zaezdy_sync_cfg_v1';
+var SYNC_CFG_KEY='zaezdy_sync_cfg_v1';
+var SHA_KEY='zaezdy_index_sha';
+var DATA_PATH='data.json';
 var MONTHS=['Янв','Фев','Мар','Апр','Май','Июн','Июл','Авг','Сен','Окт','Ноя','Дек'];
 var state=load();
 var editingPilotId=null;
 var pendingPhoto=null;
-
-// --- конфиг синхронизации ---
-var cfg={owner:'',repo:'',branch:'main',token:''};
-try{var c=JSON.parse(localStorage.getItem(CFG_KEY)||'{}');if(c&&c.owner){cfg.owner=c.owner;cfg.repo=c.repo;cfg.branch=c.branch||'main';cfg.token=c.token||'';}}catch(e){}
-function saveCfg(){try{localStorage.setItem(CFG_KEY,JSON.stringify(cfg));}catch(e){}}
-function fillCfgForm(){
- document.getElementById('cfg-owner').value=cfg.owner;
- document.getElementById('cfg-repo').value=cfg.repo;
- document.getElementById('cfg-branch').value=cfg.branch;
- document.getElementById('cfg-token').value=cfg.token;
-}
-function setSyncMsg(t,ok){var m=document.getElementById('cfg-msg');m.className=ok?'msg ok':'msg err';m.textContent=t;}
+var syncCfg=null;
+try{var _c=localStorage.getItem(SYNC_CFG_KEY);if(_c)syncCfg=JSON.parse(_c);}catch(e){}
+var pushTimer=null;
+var lastCheck=0;
+var pendingSha=null;
 
 function load(){
  try{
   var raw=localStorage.getItem(KEY);
-  if(raw){var st=JSON.parse(raw);if(st&&st.pilots&&st.cars&&st.sessions){if(!st.seq)st.seq=1;return st;}}
+  if(raw){var st=JSON.parse(raw);if(st&&st.pilots&&st.cars&&st.sessions){if(!st.seq)st.seq=1;if(!st.deleted)st.deleted=[];return st;}}
  }catch(e){}
- return{pilots:[],cars:[],sessions:[],seq:1};
+ return{pilots:[],cars:[],sessions:[],seq:1,deleted:[]};
 }
-function save(push){try{localStorage.setItem(KEY,JSON.stringify(state));}catch(e){}if(push!==false)queuePush();}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(state));}catch(e){} schedulePush();}
 function uid(){state.seq=(state.seq||1)+1;return 'i'+state.seq+'_'+Date.now().toString(36);}
 function esc(s){return String(s==null?'':s).split('&').join('&amp;').split('<').join('&lt;').split('>').join('&gt;');}
 function pad(n){return (n<10?'0':'')+n;}
@@ -249,10 +252,17 @@ function getC(id){for(var i=0;i<state.cars.length;i++)if(state.cars[i].id===id)r
 function pname(id){var p=getP(id);return p?p.name:'—';}
 function cname(id){var c=getC(id);return c?c.name:'—';}
 function todayISO(){var d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());}
+function fmtDate(iso){if(!iso)return '—';var d=new Date(iso);return d.toLocaleDateString('ru-RU')+' '+d.toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'});}
+function b64ToUtf8(b64){var bin=atob(String(b64).replace(/\s/g,''));var bytes=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);return new TextDecoder('utf-8').decode(bytes);}
+function utf8ToB64(str){var bytes=new TextEncoder().encode(str);var bin='';for(var i=0;i<bytes.length;i++)bin+=String.fromCharCode(bytes[i]);return btoa(bin);}
 
 // --- табы и свайпы ---
 var tabs=document.querySelectorAll('.tab');
 var pages=document.querySelectorAll('.page');
+function currentTabIndex(){
+ for(var i=0;i<tabs.length;i++)if(tabs[i].classList.contains('active'))return i;
+ return 0;
+}
 function showTab(name){
  for(var i=0;i<tabs.length;i++)tabs[i].classList.toggle('active',tabs[i].dataset.tab===name);
  for(var j=0;j<pages.length;j++)pages[j].classList.toggle('hidden',pages[j].id!=='page-'+name);
@@ -260,168 +270,24 @@ function showTab(name){
 for(var i=0;i<tabs.length;i++){
  (function(btn){btn.addEventListener('click',function(){showTab(btn.dataset.tab);});})(tabs[i]);
 }
-var swipeX=0,swipeY=0,swiping=false;
+var swipe=null;
 document.addEventListener('touchstart',function(e){
- if(e.touches.length>1){swiping=false;return;}
- swipeX=e.touches[0].clientX;
- swipeY=e.touches[0].clientY;
- swiping=true;
+ if(e.touches.length>1){swipe=null;return;}
+ var t=e.target;
+ if(t.closest&&t.closest('input,select,textarea,.tabs,.scroll')){swipe=null;return;}
+ swipe={x:e.touches[0].clientX,y:e.touches[0].clientY};
 },{passive:true});
 document.addEventListener('touchend',function(e){
- if(!swiping)return;
- swiping=false;
- var t=e.changedTouches[0];
- var dx=t.clientX-swipeX,dy=t.clientY-swipeY;
- if(Math.abs(dx)<60||Math.abs(dx)<Math.abs(dy)*2)return;
- var order=[];
- for(var k=0;k<tabs.length;k++)order.push(tabs[k].dataset.tab);
- var idx=order.indexOf(document.querySelector('.tab.active').dataset.tab);
- if(idx<0)return;
- var next=dx<0?(idx+1)%order.length:(idx-1+order.length)%order.length;
- showTab(order[next]);
+ if(!swipe)return;
+ var dx=e.changedTouches[0].clientX-swipe.x;
+ var dy=e.changedTouches[0].clientY-swipe.y;
+ swipe=null;
+ if(Math.abs(dx)<60||Math.abs(dx)<Math.abs(dy)*1.5)return;
+ var idx=currentTabIndex(),n=tabs.length;
+ if(dx<0)idx=(idx+1)%n;else idx=(idx-1+n)%n;
+ showTab(tabs[idx].dataset.tab);
+ window.scrollTo(0,0);
 },{passive:true});
-
-// --- GitHub API ---
-function apiHeaders(){
- return{'Authorization':'Bearer '+cfg.token,'Accept':'application/vnd.github+json'};
-}
-function fileApi(){
- return 'https://api.github.com/repos/'+encodeURIComponent(cfg.owner)+'/'+encodeURIComponent(cfg.repo)+'/contents/data.json?ref='+encodeURIComponent(cfg.branch||'main');
-}
-function decodeB64(b64){
- var bin=atob(String(b64).replace(/\s/g,''));
- var bytes=new Uint8Array(bin.length);
- for(var i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
- return new TextDecoder('utf-8').decode(bytes);
-}
-function encodeB64(str){
- var bytes=new TextEncoder().encode(str);
- var bin='';
- for(var i=0;i<bytes.length;i++)bin+=String.fromCharCode(bytes[i]);
- return btoa(bin);
-}
-function remoteGet(cb){
- if(!cfg.token||!cfg.owner||!cfg.repo){cb('нет настроек');return;}
- fetch(fileApi(),{headers:apiHeaders()}).then(function(r){
-  if(r.status===404){cb(null,null);return;}
-  if(!r.ok){cb('HTTP '+r.status);return;}
-  r.json().then(function(j){
-   var sha=j.sha||null;
-   var content=j.content?decodeB64(j.content):null;
-   if(!content){
-    cb(null,{sha:sha,data:null});
-    return;
-   }
-   var data=null;
-   try{data=JSON.parse(content);}catch(e){}
-   cb(null,{sha:sha,data:data});
-  },function(e){cb('не удалось прочитать ответ');});
- },function(e){cb('нет соединения');});
-}
-function remotePut(merged,sha,cb,retry){
- var body={message:'Обновление данных заездов',branch:cfg.branch||'main',content:encodeB64(JSON.stringify(merged))};
- if(sha)body.sha=sha;
- fetch(fileApi(),{method:'PUT',headers:{'Authorization':'Bearer '+cfg.token,'Accept':'application/vnd.github+json','Content-Type':'application/json'},body:JSON.stringify(body)}).then(function(r){
-  if(r.ok){cb(null);return;}
-  if((r.status===409||r.status===422)&&!retry){
-   r.json().then(function(){
-    remoteGet(function(err,remote){
-     if(err||!remote||!remote.sha){cb('конфликт записи, попробуйте ещё раз');return;}
-     remotePut(merged,remote.sha,cb,true);
-    });
-   },function(){cb('HTTP '+r.status);});
-   return;
-  }
-  r.json().then(function(j){cb((j&&j.message)?('HTTP '+r.status+': '+j.message):('HTTP '+r.status));},function(){cb('HTTP '+r.status);});
- },function(){cb('нет соединения');});
-}
-function rich(o){var n=0;for(var k in o){var v=o[k];if(v!=null&&v!=='')n++;}return n;}
-function mergeStates(a,b){
- function union(la,lb,richerWins){
-  var m={};
-  (lb||[]).forEach(function(x){if(x&&x.id)m[x.id]=x;});
-  (la||[]).forEach(function(x){
-   if(!x||!x.id)return;
-   var y=m[x.id];
-   if(!y)m[x.id]=x;
-   else if(richerWins&&rich(x)>rich(y))m[x.id]=x;
-  });
-  return Object.keys(m).map(function(k){return m[k];});
- }
- return{
-  pilots:union(a.pilots,b.pilots,true),
-  cars:union(a.cars,b.cars,true),
-  sessions:union(a.sessions,b.sessions,false),
-  seq:Math.max(a.seq||1,b.seq||1)
- };
-}
-var pushTimer=null;
-function queuePush(){
- if(!cfg.token||!cfg.owner||!cfg.repo)return;
- if(pushTimer)clearTimeout(pushTimer);
- pushTimer=setTimeout(pushNow,1500);
-}
-function pushNow(){
- pushTimer=null;
- remoteGet(function(err,remote){
-  if(err){setSyncMsg('Не удалось синхронизировать: '+err,false);return;}
-  var remoteData=(remote&&remote.data)?remote.data:null;
-  var merged=remoteData?mergeStates(state,remoteData):state;
-  remotePut(merged,remote?remote.sha:null,function(err2){
-   if(err2){setSyncMsg('Не удалось сохранить на GitHub: '+err2,false);return;}
-   state=merged;
-   try{localStorage.setItem(KEY,JSON.stringify(state));}catch(e){}
-   setSyncMsg('Синхронизировано: '+state.sessions.length+' заездов, '+state.pilots.length+' пилотов ✓',true);
-   renderAll();
-  });
- });
-}
-function doPull(){
- if(!cfg.token||!cfg.owner||!cfg.repo){setSyncMsg('Сначала заполните и сохраните настройки',false);return;}
- setSyncMsg('Подключаюсь к GitHub…',true);
- remoteGet(function(err,remote){
-  if(err){setSyncMsg('GitHub недоступен: '+err,false);return;}
-  var remoteData=(remote&&remote.data)?remote.data:null;
-  if(remoteData){
-   state=mergeStates(state,remoteData);
-   try{localStorage.setItem(KEY,JSON.stringify(state));}catch(e){}
-   setSyncMsg('Данные загружены: '+state.sessions.length+' заездов, '+state.pilots.length+' пилотов ✓',true);
-  }else{
-   setSyncMsg('Файл data.json на GitHub пока пуст — он создастся при первом сохранении',true);
-  }
-  renderAll();
- });
-}
-
-// --- настройки ---
-document.getElementById('cfg-show').addEventListener('change',function(){
- document.getElementById('cfg-token').type=this.checked?'text':'password';
-});
-document.getElementById('cfg-save').addEventListener('click',function(){
- var owner=document.getElementById('cfg-owner').value.trim();
- var repo=document.getElementById('cfg-repo').value.trim();
- var branch=document.getElementById('cfg-branch').value.trim()||'main';
- var token=document.getElementById('cfg-token').value.trim();
- if(!owner||!repo){setSyncMsg('Укажите владельца и репозиторий',false);return;}
- if(!token){setSyncMsg('Вставьте токен',false);return;}
- cfg.owner=owner;cfg.repo=repo;cfg.branch=branch;cfg.token=token;
- saveCfg();
- setSyncMsg('Настройки сохранены ✓ Загружаю данные…',true);
- doPull();
-});
-document.getElementById('cfg-test').addEventListener('click',function(){
- if(!cfg.owner||!cfg.repo||!cfg.token){setSyncMsg('Сначала заполните и сохраните настройки',false);return;}
- setSyncMsg('Проверяю связь…',true);
- remoteGet(function(err,remote){
-  if(err){setSyncMsg('Ошибка: '+err,false);return;}
-  if(remote&&remote.data){
-   setSyncMsg('Связь есть ✓ На GitHub: '+(remote.data.sessions?remote.data.sessions.length:0)+' заездов, '+(remote.data.pilots?remote.data.pilots.length:0)+' пилотов',true);
-  }else{
-   setSyncMsg('Связь есть ✓ Файл data.json пока не создан — появится при первом сохранении',true);
-  }
- });
-});
-document.getElementById('cfg-pull').addEventListener('click',doPull);
 
 // --- статистика ---
 function pilotStats(p){
@@ -515,10 +381,10 @@ document.getElementById('f-pilot').addEventListener('submit',function(e){
  var msg=document.getElementById('p-msg');
  if(editingPilotId){
   var p=getP(editingPilotId);
-  if(p){p.name=name;p.position=document.getElementById('p-position').value.trim();p.rank=document.getElementById('p-rank').value.trim();p.tech=document.getElementById('p-tech').value.trim();if(pendingPhoto!==null)p.photo=pendingPhoto;}
+  if(p){p.name=name;p.position=document.getElementById('p-position').value.trim();p.rank=document.getElementById('p-rank').value.trim();p.tech=document.getElementById('p-tech').value.trim();if(pendingPhoto!==null)p.photo=pendingPhoto;p.t=Date.now();}
   msg.className='msg ok';msg.textContent='Пилот обновлён';
  }else{
-  state.pilots.push({id:uid(),name:name,position:document.getElementById('p-position').value.trim(),rank:document.getElementById('p-rank').value.trim(),tech:document.getElementById('p-tech').value.trim(),photo:pendingPhoto});
+  state.pilots.push({id:uid(),name:name,position:document.getElementById('p-position').value.trim(),rank:document.getElementById('p-rank').value.trim(),tech:document.getElementById('p-tech').value.trim(),photo:pendingPhoto,t:Date.now()});
   msg.className='msg ok';msg.textContent='Пилот добавлен';
  }
  save();resetPilotForm();renderAll();
@@ -544,6 +410,8 @@ document.getElementById('pilots-list').addEventListener('click',function(e){
  }
  if(t.dataset.act==='del-pilot'){
   if(confirm('Удалить пилота? Его заезды останутся в журнале.')){
+   if(!state.deleted)state.deleted=[];
+   state.deleted.push(id);
    state.pilots=state.pilots.filter(function(x){return x.id!==id;});
    save();renderAll();
   }
@@ -569,7 +437,7 @@ document.getElementById('f-car').addEventListener('submit',function(e){
  var name=document.getElementById('c-name').value.trim();
  var msg=document.getElementById('c-msg');
  if(!name){msg.className='msg err';msg.textContent='Введите название машины';return;}
- state.cars.push({id:uid(),name:name});
+ state.cars.push({id:uid(),name:name,t:Date.now()});
  document.getElementById('c-name').value='';
  msg.className='msg ok';msg.textContent='Машина добавлена';
  save();renderAll();
@@ -579,6 +447,8 @@ document.getElementById('cars-list').addEventListener('click',function(e){
  if(!t)return;
  if(t.dataset.act==='del-car'){
   if(confirm('Удалить машину? Её заезды останутся в журнале.')){
+   if(!state.deleted)state.deleted=[];
+   state.deleted.push(t.dataset.id);
    state.cars=state.cars.filter(function(x){return x.id!==t.dataset.id;});
    save();renderAll();
   }
@@ -620,7 +490,7 @@ document.getElementById('f-session').addEventListener('submit',function(e){
  if(st==null||en==null){msg.className='msg err';msg.textContent='Укажите время начала и окончания';return;}
  var dur=(en-st+1440)%1440;
  if(drive!=null&&drive>dur){msg.className='msg err';msg.textContent='Время в движении не может быть больше времени заезда ('+fmt(dur)+')';return;}
- state.sessions.push({id:uid(),date:date,pilotId:pid,carId:cid,start:st,end:en,driveMin:drive});
+ state.sessions.push({id:uid(),date:date,pilotId:pid,carId:cid,start:st,end:en,driveMin:drive,t:Date.now()});
  save();
  msg.className='msg ok';msg.textContent='Заезд сохранён: '+fmt(dur);
  document.getElementById('s-drive').value='';
@@ -652,6 +522,8 @@ document.getElementById('journal-list').addEventListener('click',function(e){
  if(!t)return;
  if(t.dataset.act==='del-sess'){
   if(confirm('Удалить этот заезд?')){
+   if(!state.deleted)state.deleted=[];
+   state.deleted.push(t.dataset.id);
    state.sessions=state.sessions.filter(function(x){return x.id!==t.dataset.id;});
    save();renderAll();
   }
@@ -754,6 +626,7 @@ document.getElementById('file-import').addEventListener('change',function(){
    var st=JSON.parse(r.result);
    if(!st||!st.pilots||!st.cars||!st.sessions)throw new Error('неверный формат файла');
    if(!st.seq)st.seq=1;
+   if(!st.deleted)st.deleted=[];
    state=st;save();fillYearSelect();renderAll();
    msg.className='msg ok';msg.textContent='Данные восстановлены';
   }catch(e){msg.className='msg err';msg.textContent='Ошибка загрузки: '+e.message;}
@@ -762,14 +635,183 @@ document.getElementById('file-import').addEventListener('change',function(){
  this.value='';
 });
 
+// --- синхронизация через GitHub ---
+function ghHeaders(extra){
+ var h={'Accept':'application/vnd.github+json'};
+ if(extra)for(var k in extra)h[k]=extra[k];
+ if(syncCfg&&syncCfg.token)h['Authorization']='Bearer '+syncCfg.token;
+ return h;
+}
+function apiUrl(path){return 'https://api.github.com/repos/'+syncCfg.owner+'/'+syncCfg.repo+'/'+path;}
+function syncStatus(text,ok,err){
+ var el=document.getElementById('sync-status');
+ if(!el)return;
+ el.textContent=text;
+ el.className='msg'+(ok?' ok':'')+(err?' err':'');
+}
+function mergeState(r){
+ if(!r)return;
+ if(!state.deleted)state.deleted=[];
+ if(!r.deleted)r.deleted=[];
+ r.deleted.forEach(function(id){if(state.deleted.indexOf(id)<0)state.deleted.push(id);});
+ ['pilots','cars','sessions'].forEach(function(k){
+  var map={};
+  state[k].forEach(function(x){map[x.id]=x;});
+  (r[k]||[]).forEach(function(x){
+   var cur=map[x.id];
+   if(!cur)map[x.id]=x;
+   else if((x.t||0)>(cur.t||0))map[x.id]=x;
+  });
+  state[k]=Object.keys(map).map(function(id){return map[id];});
+ });
+ if((r.seq||0)>(state.seq||0))state.seq=r.seq;
+ state.pilots=state.pilots.filter(function(x){return state.deleted.indexOf(x.id)<0;});
+ state.cars=state.cars.filter(function(x){return state.deleted.indexOf(x.id)<0;});
+ state.sessions=state.sessions.filter(function(x){return state.deleted.indexOf(x.id)<0;});
+}
+function pullRemote(){
+ if(!syncCfg)return Promise.resolve();
+ return fetch(apiUrl('contents/'+DATA_PATH+'?ref='+encodeURIComponent(syncCfg.branch||'main')),{headers:ghHeaders(),cache:'no-store'})
+ .then(function(r){
+  if(r.status===404)return null;
+  if(!r.ok)throw new Error('GitHub: '+r.status);
+  return r.json();
+ })
+ .then(function(j){
+  if(!j)return;
+  var st=JSON.parse(b64ToUtf8(j.content));
+  if(!st||!st.pilots||!st.cars||!st.sessions)throw new Error('неверный формат data.json');
+  if(!st.deleted)st.deleted=[];
+  mergeState(st);
+  try{localStorage.setItem(KEY,JSON.stringify(state));}catch(e){}
+  renderAll();
+ });
+}
+function pushRemote(attempt){
+ attempt=attempt||0;
+ if(!syncCfg)return Promise.resolve();
+ return fetch(apiUrl('contents/'+DATA_PATH+'?ref='+encodeURIComponent(syncCfg.branch||'main')),{headers:ghHeaders(),cache:'no-store'})
+ .then(function(r){
+  if(r.status===404)return{sha:null,remote:null};
+  if(!r.ok)throw new Error('GitHub: '+r.status);
+  return r.json().then(function(j){return{sha:j.sha,remote:j};});
+ })
+ .then(function(res){
+  if(res.remote){
+   try{mergeState(JSON.parse(b64ToUtf8(res.remote.content)));}catch(e){}
+  }
+  var body={message:'Обновление данных Заезды',content:utf8ToB64(JSON.stringify(state)),branch:syncCfg.branch||'main'};
+  if(res.sha)body.sha=res.sha;
+  return fetch(apiUrl('contents/'+DATA_PATH),{method:'PUT',headers:ghHeaders({'Content-Type':'application/json'}),body:JSON.stringify(body)});
+ })
+ .then(function(r){
+  if(!r.ok)throw new Error('GitHub: '+r.status);
+  return r.json();
+ })
+ .then(function(){
+  try{localStorage.setItem(KEY,JSON.stringify(state));}catch(e){}
+  syncStatus('Синхронизировано ✓',true);
+ })
+ .catch(function(e){
+  if(String(e.message).indexOf('409')>-1&&attempt<2){
+   return pullRemote().then(function(){return pushRemote(attempt+1);});
+  }
+  syncStatus('Ошибка синхронизации: '+e.message,false,true);
+ });
+}
+function schedulePush(){
+ if(!syncCfg)return;
+ if(pushTimer)clearTimeout(pushTimer);
+ pushTimer=setTimeout(function(){pushTimer=null;pushRemote();},1500);
+}
+function loadSettingsForm(){
+ if(!syncCfg)return;
+ document.getElementById('st-owner').value=syncCfg.owner||'';
+ document.getElementById('st-repo').value=syncCfg.repo||'';
+ document.getElementById('st-branch').value=syncCfg.branch||'main';
+ document.getElementById('st-token').value=syncCfg.token||'';
+}
+document.getElementById('st-show').addEventListener('change',function(){
+ document.getElementById('st-token').type=this.checked?'text':'password';
+});
+document.getElementById('st-save').addEventListener('click',function(){
+ var owner=document.getElementById('st-owner').value.trim();
+ var repo=document.getElementById('st-repo').value.trim();
+ var branch=document.getElementById('st-branch').value.trim()||'main';
+ var token=document.getElementById('st-token').value.trim();
+ var msg=document.getElementById('st-msg');
+ if(!owner||!repo){msg.className='msg err';msg.textContent='Укажите владельца и репозиторий';return;}
+ syncCfg={owner:owner,repo:repo,branch:branch,token:token};
+ try{localStorage.setItem(SYNC_CFG_KEY,JSON.stringify(syncCfg));}catch(e){}
+ msg.className='msg ok';msg.textContent='Настройки сохранены';
+ syncStatus('Синхронизируюсь…');
+ pullRemote().then(function(){return pushRemote();}).catch(function(e){syncStatus('Ошибка: '+e.message,false,true);});
+});
+document.getElementById('st-test').addEventListener('click',function(){
+ if(!syncCfg){syncStatus('Сначала сохраните настройки',false,true);return;}
+ syncStatus('Проверяю связь…');
+ fetch('https://api.github.com/repos/'+syncCfg.owner+'/'+syncCfg.repo+'/commits?path=index.html&per_page=1',{headers:ghHeaders(),cache:'no-store'})
+ .then(function(r){if(!r.ok)throw new Error('GitHub: '+r.status);return r.json();})
+ .then(function(list){
+  if(!list||!list.length)throw new Error('index.html не найден');
+  var d=list[0].commit&&list[0].commit.author?list[0].commit.author.date:'';
+  syncStatus('Связь есть ✓. Последнее изменение кода: '+fmtDate(d),true);
+ })
+ .catch(function(e){syncStatus('Ошибка связи: '+e.message,false,true);});
+});
+
+// --- обновление приложения ---
+function setUpdateMsg(t,err){var el=document.getElementById('upd-msg');if(el){el.className='msg'+(err?' err':' ok');el.textContent=t;}}
+function showUpdBanner(){document.getElementById('upd-banner').classList.add('show');}
+document.getElementById('upd-banner-btn').addEventListener('click',function(){
+ if(pendingSha)window.location.href=window.location.pathname+'?v='+pendingSha;
+ else window.location.reload();
+});
+function checkUpdate(manual){
+ var owner=syncCfg?syncCfg.owner:'VladosBond';
+ var repo=syncCfg?syncCfg.repo:'polet';
+ return fetch('https://api.github.com/repos/'+owner+'/'+repo+'/commits?path=index.html&per_page=1',{headers:ghHeaders(),cache:'no-store'})
+ .then(function(r){if(!r.ok)throw new Error('GitHub: '+r.status);return r.json();})
+ .then(function(list){
+  if(!list||!list.length)throw new Error('index.html не найден');
+  lastCheck=Date.now();
+  var sha=list[0].sha;
+  var date=list[0].commit&&list[0].commit.author?list[0].commit.author.date:'';
+  var saved=localStorage.getItem(SHA_KEY);
+  if(!saved){
+   localStorage.setItem(SHA_KEY,sha);
+   if(manual)setUpdateMsg('Приложение проверено. Версия зафиксирована — дальше буду подсказывать об обновлениях ✓');
+   return;
+  }
+  if(sha!==saved){
+   localStorage.setItem(SHA_KEY,sha);
+   pendingSha=sha;
+   if(manual)setUpdateMsg('Найдена новая версия — обновляю…');
+   window.location.href=window.location.pathname+'?v='+sha;
+  }else if(manual){
+   setUpdateMsg('У вас последняя версия ✓ (код от '+fmtDate(date)+')');
+  }
+ })
+ .catch(function(e){if(manual)setUpdateMsg('Не удалось проверить: '+e.message);});
+}
+document.getElementById('btn-update').addEventListener('click',function(){setUpdateMsg('Проверяю…');checkUpdate(true);});
+document.addEventListener('visibilitychange',function(){
+ if(document.visibilityState==='visible'&&Date.now()-lastCheck>120000)checkUpdate(false);
+});
+
 // --- общий рендер ---
 function renderAll(){
  renderSelects();renderPilots();renderCars();renderJournal();renderTotals();fillYearSelect();renderAnalysis();
 }
 document.getElementById('s-date').value=todayISO();
+loadSettingsForm();
 renderAll();
-fillCfgForm();
-if(cfg.token&&cfg.owner&&cfg.repo)doPull();
+if(window.location.search.indexOf('v=')>-1){try{history.replaceState(null,'',window.location.pathname);}catch(e){}}
+if(syncCfg){
+ syncStatus('Синхронизируюсь…');
+ pullRemote().catch(function(e){syncStatus('Ошибка: '+e.message,false,true);});
+}
+checkUpdate(false);
 })();
 </script>
 </body>
